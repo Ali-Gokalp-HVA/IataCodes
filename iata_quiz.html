@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>IATA Codes Trainer</title>
+<style>
+  :root { font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Helvetica Neue", "Noto Sans", "Liberation Sans", "Apple Color Emoji", "Segoe UI Emoji"; }
+  body { margin: 0; padding: 24px; background: #0b1220; color: #e6eefc; }
+  .app { max-width: 900px; margin: 0 auto; }
+  .card { background: #121a2a; border: 1px solid #22304d; border-radius: 16px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); }
+  h1 { margin: 0 0 12px; font-size: 28px; }
+  .muted { color: #a9b7d6; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .row > * { flex: 1 1 auto; }
+  select, input[type="text"], button, input[type="checkbox"] { padding: 10px 12px; border-radius: 10px; border: 1px solid #2c3f66; background: #0e1627; color: #e6eefc; }
+  button { cursor: pointer; }
+  button.primary { background: #2e63ff; border-color: #2e63ff; }
+  button.ghost { background: transparent; }
+  .pill { display:inline-flex; align-items:center; gap:8px; background:#0e1627; border:1px solid #2c3f66; padding:6px 10px; border-radius:999px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .stat { background:#0e1627; border:1px solid #22304d; border-radius:12px; padding:12px; text-align:center; }
+  .big { font-size: 26px; font-weight: 700; }
+  .qa { font-size: 40px; font-weight: 800; letter-spacing: 1px; text-align:center; padding: 18px; border-radius: 14px; background:#0e1627; border:1px dashed #2c3f66; }
+  .answer { display:flex; gap:10px; margin-top: 14px; }
+  .answer input { flex: 1 1 auto; }
+  .tags { display:flex; gap:8px; flex-wrap: wrap; margin: 10px 0; }
+  .hidden { display:none; }
+  .small { font-size: 12px; }
+  .correct { color: #6ee7b7; }
+  .wrong { color: #fca5a5; }
+  .footer { margin-top: 18px; display:flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="card">
+    <h1>IATA Codes Trainer</h1>
+    <p class="muted">Oefen met de IATA-codes uit je bestand. Kies een modus en ga aan de slag. Antwoorden zijn niet hoofdlettergevoelig.</p>
+    <div class="row" style="margin: 12px 0;">
+      <label>
+        Modus:
+        <select id="mode">
+          <option value="iata_to_city">IATA → Stad/Land</option>
+          <option value="city_to_iata">Stad/Land → IATA</option>
+          <option value="mix">Mix</option>
+        </select>
+      </label>
+      <label class="pill"><input type="checkbox" id="onlySchengen"> Alleen Schengen</label>
+      <label class="pill"><input type="checkbox" id="hideAirport"> Luchthavennamen verbergen</label>
+      <button id="btnStart" class="primary">Start</button>
+      <button id="btnSkip" class="ghost" disabled>Overslaan</button>
+    </div>
+    <div class="tags small muted" id="meta"></div>
+    <div id="quiz" class="hidden">
+      <div id="question" class="qa">Vraag</div>
+      <div class="answer">
+        <input id="input" type="text" placeholder="Typ je antwoord en druk op Enter…" autocomplete="off" />
+        <button id="btnCheck" class="primary">Check</button>
+      </div>
+      <div id="feedback" class="small" style="min-height:22px; margin-top:8px;"></div>
+      <div class="footer">
+        <div class="grid" style="flex: 1 1 auto;">
+          <div class="stat"><div class="small muted">Juiste antwoorden</div><div class="big" id="ok">0</div></div>
+          <div class="stat"><div class="small muted">Fout</div><div class="big" id="bad">0</div></div>
+          <div class="stat"><div class="small muted">Reeks</div><div class="big" id="streak">0</div></div>
+          <div class="stat"><div class="small muted">Resterend</div><div class="big" id="left">0</div></div>
+        </div>
+        <button id="btnReveal" class="ghost">Toon antwoord</button>
+        <button id="btnNext" class="ghost" disabled>Volgende</button>
+        <button id="btnReset" class="ghost">Reset</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const DATA = [{"iata": "INN", "stad": "INNSBRUCK", "luchthaven": "", "land": "Austria", "schengen": true}, {"iata": "SZG", "stad": "SALZBURG", "luchthaven": "", "land": "Austria", "schengen": true}, {"iata": "BOJ", "stad": "BURGAS", "luchthaven": "", "land": "Bulgaria", "schengen": true}, {"iata": "VAR", "stad": "VARNA", "luchthaven": "", "land": "Bulgaria", "schengen": true}, {"iata": "SPU", "stad": "SPLIT", "luchthaven": "", "land": "Croatia", "schengen": true}, {"iata": "LCA", "stad": "LARNACA", "luchthaven": "", "land": "Cyprus", "schengen": true}, {"iata": "PFO", "stad": "PAPHOS", "luchthaven": "", "land": "Cyprus", "schengen": true}, {"iata": "HRG", "stad": "HURGHADA", "luchthaven": "", "land": "Egypt", "schengen": true}, {"iata": "LXR", "stad": "LUXOR", "luchthaven": "", "land": "Egypt", "schengen": true}, {"iata": "RMF", "stad": "MARSA ALAM", "luchthaven": "", "land": "Egypt", "schengen": true}, {"iata": "SSH", "stad": "SHARM EL SHEIKH", "luchthaven": "", "land": "Egypt", "schengen": true}, {"iata": "DXB", "stad": "DUBAI United Arab", "luchthaven": "", "land": "Emirates", "schengen": true}, {"iata": "IVL", "stad": "IVALO", "luchthaven": "", "land": "Finland", "schengen": true}, {"iata": "KTT", "stad": "KITTILA", "luchthaven": "", "land": "Finland", "schengen": true}, {"iata": "RVN", "stad": "ROVANIEMI", "luchthaven": "", "land": "Finland", "schengen": true}, {"iata": "NCE", "stad": "NICE", "luchthaven": "", "land": "France", "schengen": true}, {"iata": "ORY", "stad": "PARIS (ORLY AIRPORT)", "luchthaven": "", "land": "France", "schengen": true}, {"iata": "ATH", "stad": "ATHENS", "luchthaven": "", "land": "Greece", "schengen": true}, {"iata": "CHQ", "stad": "CHANIA", "luchthaven": "", "land": "Greece", "schengen": true}, {"iata": "CFU", "stad": "CORFU", "luchthaven": "", "land": "Greece", "schengen": true}, {"iata": "HER", "stad": "HERAKLION", "luchthaven": "", "land": "Greece", "schengen": true}, {"iata": "KGS", "stad": "KOS", "luchthaven": "", "land": "Greece", "schengen": true}, {"iata": "JMK", "stad": "MYKONOS", "luchthaven": "", "land": "Greece", "schengen": true}, {"iata": "PVK", "stad": "PREVEZA", "luchthaven": "", "land": "Greece", "schengen": true}, {"iata": "RHO", "stad": "RHODES", "luchthaven": "", "land": "Greece", "schengen": true}, {"iata": "SMI", "stad": "SAMOS", "luchthaven": "", "land": "Greece", "schengen": true}, {"iata": "JTR", "stad": "SANTORINI", "luchthaven": "", "land": "Greece", "schengen": true}, {"iata": "SKG", "stad": "THESSALONIKI", "luchthaven": "", "land": "Greece", "schengen": true}, {"iata": "KEF", "stad": "REYKJAVIK", "luchthaven": "", "land": "Iceland", "schengen": true}, {"iata": "TLV", "stad": "TEL AVIV", "luchthaven": "", "land": "Israel", "schengen": true}, {"iata": "BRI", "stad": "BARI", "luchthaven": "", "land": "Italy", "schengen": true}, {"iata": "CTA", "stad": "CATANIA", "luchthaven": "", "land": "Italy", "schengen": true}, {"iata": "NAP", "stad": "NAPELS", "luchthaven": "", "land": "Italy", "schengen": true}, {"iata": "OLB", "stad": "OLBIA", "luchthaven": "", "land": "Italy", "schengen": true}, {"iata": "PMO", "stad": "PALERMO", "luchthaven": "", "land": "Italy", "schengen": true}, {"iata": "PSA", "stad": "PISA", "luchthaven": "", "land": "Italy", "schengen": true}, {"iata": "VRN", "stad": "VERONA", "luchthaven": "", "land": "Italy", "schengen": true}, {"iata": "AMM", "stad": "AMMAN", "luchthaven": "", "land": "Jordan", "schengen": true}, {"iata": "RIX", "stad": "RIGA", "luchthaven": "", "land": "Latvia", "schengen": true}, {"iata": "BEY", "stad": "BEIRUT", "luchthaven": "", "land": "Lebanon", "schengen": true}, {"iata": "AGA", "stad": "AGADIR", "luchthaven": "", "land": "Morocco", "schengen": true}, {"iata": "CMN", "stad": "CASABLANCA", "luchthaven": "", "land": "Morocco", "schengen": true}, {"iata": "RAK", "stad": "MARRAKESH", "luchthaven": "", "land": "Morocco", "schengen": true}, {"iata": "NDR", "stad": "NADOR", "luchthaven": "", "land": "Morocco", "schengen": true}, {"iata": "AMS", "stad": "AMSTERDAM The", "luchthaven": "", "land": "Netherlands", "schengen": true}, {"iata": "EIN", "stad": "EINDHOVEN The", "luchthaven": "", "land": "Netherlands", "schengen": true}, {"iata": "RTM", "stad": "ROTTERDAM The", "luchthaven": "", "land": "Netherlands", "schengen": true}, {"iata": "FAO", "stad": "FARO", "luchthaven": "", "land": "Portugal", "schengen": true}, {"iata": "FNC", "stad": "FUNCHAL", "luchthaven": "", "land": "Portugal", "schengen": true}, {"iata": "LIS", "stad": "LISBON", "luchthaven": "", "land": "Portugal", "schengen": true}, {"iata": "OPO", "stad": "PORTO", "luchthaven": "", "land": "Portugal", "schengen": true}, {"iata": "PRG", "stad": "PRAGUE Czech", "luchthaven": "", "land": "Republic", "schengen": true}, {"iata": "LJU", "stad": "LJUBLJANA", "luchthaven": "", "land": "Slovenia", "schengen": true}, {"iata": "ALC", "stad": "ALICANTE", "luchthaven": "", "land": "Spain", "schengen": true}, {"iata": "ACE", "stad": "ARRECIFE (LANZAROTE)", "luchthaven": "", "land": "Spain", "schengen": true}, {"iata": "BCN", "stad": "BARCELONA", "luchthaven": "", "land": "Spain", "schengen": true}, {"iata": "FUE", "stad": "FUERTEVENTURA", "luchthaven": "", "land": "Spain", "schengen": true}, {"iata": "GRO", "stad": "GERONA", "luchthaven": "", "land": "Spain", "schengen": true}, {"iata": "IBZ", "stad": "IBIZA", "luchthaven": "", "land": "Spain", "schengen": true}, {"iata": "SPC", "stad": "LA PALMA", "luchthaven": "", "land": "Spain", "schengen": true}, {"iata": "LPA", "stad": "LAS PALMAS DE GRAN CANARIA", "luchthaven": "", "land": "Spain", "schengen": true}, {"iata": "MAH", "stad": "MAHON", "luchthaven": "", "land": "Spain", "schengen": true}, {"iata": "AGP", "stad": "MALAGA", "luchthaven": "", "land": "Spain", "schengen": true}, {"iata": "PMI", "stad": "PALMA DE MALLORCA", "luchthaven": "", "land": "Spain", "schengen": true}, {"iata": "SVQ", "stad": "SEVILLA", "luchthaven": "", "land": "Spain", "schengen": true}, {"iata": "TFS", "stad": "TENERIFE", "luchthaven": "", "land": "Spain", "schengen": true}, {"iata": "VLC", "stad": "VALENCIA", "luchthaven": "", "land": "Spain", "schengen": true}, {"iata": "AYT", "stad": "ANTALYA", "luchthaven": "", "land": "Turkey", "schengen": true}, {"iata": "BJV", "stad": "BODRUM", "luchthaven": "", "land": "Turkey", "schengen": true}, {"iata": "DLM", "stad": "DALAMAN", "luchthaven": "", "land": "Turkey", "schengen": true}, {"iata": "GZP", "stad": "GAZIPASA", "luchthaven": "", "land": "Turkey", "schengen": true}, {"iata": "ADB", "stad": "IZMIR", "luchthaven": "", "land": "Turkey", "schengen": true}, {"iata": "JNB", "stad": "JOHANNESBURG South", "luchthaven": "", "land": "Africa", "schengen": true}, {"iata": "BOS", "stad": "BOSTON United States of", "luchthaven": "", "land": "America", "schengen": true}, {"iata": "MIA", "stad": "MIAMI United States of", "luchthaven": "", "land": "America", "schengen": true}, {"iata": "JFK", "stad": "NEW YORK (JOHN F. KENNEDY AIRPORT) United States of", "luchthaven": "", "land": "America", "schengen": true}, {"iata": "EWR", "stad": "NEW YORK (NEWARK AIRPORT) United States of", "luchthaven": "", "land": "America", "schengen": true}, {"iata": "SEA", "stad": "SEATTLE United States of", "luchthaven": "", "land": "America", "schengen": true}, {"iata": "DMM", "stad": "DAMMAM Saudi", "luchthaven": "", "land": "Arabia", "schengen": true}, {"iata": "JED", "stad": "JEDDAH Saudi", "luchthaven": "", "land": "Arabia", "schengen": true}, {"iata": "RUH", "stad": "RIYADH Saudi", "luchthaven": "", "land": "Arabia", "schengen": true}, {"iata": "EZE", "stad": "BUENOS AIRES", "luchthaven": "", "land": "Argentina", "schengen": true}, {"iata": "COR", "stad": "CORDOBA", "luchthaven": "", "land": "Argentina", "schengen": true}, {"iata": "IGR", "stad": "PUERTO IGUAZU", "luchthaven": "", "land": "Argentina", "schengen": true}, {"iata": "MEL", "stad": "MELBOURNE", "luchthaven": "", "land": "Australia", "schengen": true}, {"iata": "SYD", "stad": "SYDNEY", "luchthaven": "", "land": "Australia", "schengen": true}, {"iata": "BAH", "stad": "BAHRAIN", "luchthaven": "", "land": "Bahrain", "schengen": true}, {"iata": "FOR", "stad": "FORTALEZA", "luchthaven": "", "land": "Brazil", "schengen": true}, {"iata": "REC", "stad": "RECIFE", "luchthaven": "", "land": "Brazil", "schengen": true}, {"iata": "SSA", "stad": "SALVADOR DE BAHIA", "luchthaven": "", "land": "Brazil", "schengen": true}, {"iata": "YYC", "stad": "CALGARY", "luchthaven": "", "land": "Canada", "schengen": true}, {"iata": "YYZ", "stad": "TORONTO", "luchthaven": "", "land": "Canada", "schengen": true}, {"iata": "PEK", "stad": "BEIJING", "luchthaven": "", "land": "China", "schengen": true}, {"iata": "CAN", "stad": "GUANGZHOU", "luchthaven": "", "land": "China", "schengen": true}, {"iata": "PVG", "stad": "SHANGHAI", "luchthaven": "", "land": "China", "schengen": true}, {"iata": "BOG", "stad": "BOGOTA", "luchthaven": "", "land": "Colombia", "schengen": true}, {"iata": "MDE", "stad": "MEDELÍN", "luchthaven": "", "land": "Colombia", "schengen": true}, {"iata": "HAV", "stad": "HAVANA", "luchthaven": "", "land": "Cuba", "schengen": true}, {"iata": "VRA", "stad": "VARADERO", "luchthaven": "", "land": "Cuba", "schengen": true}, {"iata": "GYE", "stad": "GUAYAQUIL", "luchthaven": "", "land": "Ecuador", "schengen": true}, {"iata": "UIO", "stad": "QUITO", "luchthaven": "", "land": "Ecuador", "schengen": true}, {"iata": "AUH", "stad": "ABU DHABI United Arab", "luchthaven": "", "land": "Emirates", "schengen": true}, {"iata": "SAP", "stad": "SAN PEDRO SULA", "luchthaven": "", "land": "Honduras", "schengen": true}, {"iata": "AEY", "stad": "AKUREYRI", "luchthaven": "", "land": "Iceland", "schengen": true}, {"iata": "KEF", "stad": "REYKJAVIK (KEFLAVIK)", "luchthaven": "", "land": "Iceland", "schengen": true}, {"iata": "BLR", "stad": "BANGALORE", "luchthaven": "", "land": "India", "schengen": true}, {"iata": "BOM", "stad": "MUMBAI", "luchthaven": "", "land": "India", "schengen": true}, {"iata": "DEL", "stad": "NEW DELHI", "luchthaven": "", "land": "India", "schengen": true}, {"iata": "DPS", "stad": "BALI DEN PASAR", "luchthaven": "", "land": "Indonesia", "schengen": true}, {"iata": "CGK", "stad": "JAKARTA", "luchthaven": "", "land": "Indonesia", "schengen": true}, {"iata": "AHO", "stad": "ALGHERO", "luchthaven": "", "land": "Italy", "schengen": true}, {"iata": "BLQ", "stad": "BOLOGNA", "luchthaven": "", "land": "Italy", "schengen": true}, {"iata": "BDS", "stad": "BRINDISI", "luchthaven": "", "land": "Italy", "schengen": true}, {"iata": "CAG", "stad": "CAGLIARI", "luchthaven": "", "land": "Italy", "schengen": true}, {"iata": "FLR", "stad": "FLORENCE", "luchthaven": "", "land": "Italy", "schengen": true}, {"iata": "GOA", "stad": "GENOA", "luchthaven": "", "land": "Italy", "schengen": true}, {"iata": "LIN", "stad": "MILAN LINATE", "luchthaven": "", "land": "Italy", "schengen": true}, {"iata": "MXP", "stad": "MILAN MALPENSA", "luchthaven": "", "land": "Italy", "schengen": true}, {"iata": "FCO", "stad": "ROME FIUMICINO", "luchthaven": "", "land": "Italy", "schengen": true}, {"iata": "TRS", "stad": "TRIESTE", "luchthaven": "", "land": "Italy", "schengen": true}, {"iata": "TRN", "stad": "TURIN", "luchthaven": "", "land": "Italy", "schengen": true}, {"iata": "VCE", "stad": "VENICE", "luchthaven": "", "land": "Italy", "schengen": true}, {"iata": "KIX", "stad": "OSAKA KANSAI", "luchthaven": "", "land": "Japan", "schengen": true}, {"iata": "NRT", "stad": "TOKYO NARITA AIRPORT", "luchthaven": "", "land": "Japan", "schengen": true}, {"iata": "ICN", "stad": "SEOUL INCHEON AIRPORT South", "luchthaven": "", "land": "Korea", "schengen": true}, {"iata": "KWI", "stad": "KUWAIT", "luchthaven": "", "land": "Kuwait", "schengen": true}, {"iata": "KUL", "stad": "KUALA LUMPUR", "luchthaven": "", "land": "Malaysia", "schengen": true}, {"iata": "CUN", "stad": "CANCUN", "luchthaven": "", "land": "Mexico", "schengen": true}, {"iata": "MCT", "stad": "MUSCAT", "luchthaven": "", "land": "Oman", "schengen": true}, {"iata": "ISB", "stad": "ISLAMABAD", "luchthaven": "", "land": "Pakistan", "schengen": true}, {"iata": "KHI", "stad": "KARACHI", "luchthaven": "", "land": "Pakistan", "schengen": true}, {"iata": "LHE", "stad": "LAHORE", "luchthaven": "", "land": "Pakistan", "schengen": true}, {"iata": "PTY", "stad": "PANAMA CITY", "luchthaven": "", "land": "Panama", "schengen": true}, {"iata": "ASU", "stad": "ASUNCION", "luchthaven": "", "land": "Paraguay", "schengen": true}, {"iata": "LIM", "stad": "LIMA", "luchthaven": "", "land": "Peru", "schengen": true}, {"iata": "MNL", "stad": "MANILA", "luchthaven": "", "land": "Philippines", "schengen": true}, {"iata": "DOH", "stad": "DOHA", "luchthaven": "", "land": "Qatar", "schengen": true}, {"iata": "LRM", "stad": "LA ROMANA Dominican", "luchthaven": "", "land": "Republic", "schengen": true}, {"iata": "POP", "stad": "PUERTO PLATA Dominican", "luchthaven": "", "land": "Republic", "schengen": true}, {"iata": "PUJ", "stad": "PUNTA CANA Dominican", "luchthaven": "", "land": "Republic", "schengen": true}, {"iata": "SDQ", "stad": "SANTO DOMINGO Dominican", "luchthaven": "", "land": "Republic", "schengen": true}, {"iata": "SVO", "stad": "MOSCOW SHEREMETYEVO", "luchthaven": "", "land": "Russia", "schengen": true}, {"iata": "LED", "stad": "SAINT PETERSBURG", "luchthaven": "", "land": "Russia", "schengen": true}, {"iata": "SEZ", "stad": "SEYCHELLES", "luchthaven": "", "land": "Seychelles", "schengen": true}, {"iata": "SIN", "stad": "SINGAPORE", "luchthaven": "", "land": "Singapore", "schengen": true}, {"iata": "MAD", "stad": "MADRID", "luchthaven": "", "land": "Spain", "schengen": true}, {"iata": "BKK", "stad": "BANGKOK", "luchthaven": "", "land": "Thailand", "schengen": true}, {"iata": "HKT", "stad": "PHUKET", "luchthaven": "", "land": "Thailand", "schengen": true}, {"iata": "TUN", "stad": "TUNIS", "luchthaven": "", "land": "Tunisia", "schengen": true}, {"iata": "MVD", "stad": "MONTEVIDEO", "luchthaven": "", "land": "Uruguay", "schengen": true}, {"iata": "CCS", "stad": "CARACAS", "luchthaven": "", "land": "Venezuela", "schengen": true}];
+
+// Helpers
+function norm(s) { return (s||"").toString().trim().toLowerCase(); }
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+let deck = [];
+let current = null;
+let answered = false;
+let stats = { ok:0, bad:0, streak:0 };
+
+const el = (id) => document.getElementById(id);
+const modeSel = el('mode');
+const onlySchengen = el('onlySchengen');
+const hideAirport = el('hideAirport');
+const btnStart = el('btnStart');
+const btnSkip = el('btnSkip');
+const btnCheck = el('btnCheck');
+const btnNext = el('btnNext');
+const btnReveal = el('btnReveal');
+const btnReset = el('btnReset');
+const input = el('input');
+const question = el('question');
+const feedback = el('feedback');
+const meta = el('meta');
+const quiz = el('quiz');
+
+function filterData() {
+  let arr = DATA;
+  if (onlySchengen.checked) arr = arr.filter(x => !!x.schengen);
+  return arr;
+}
+
+function formatPrompt(item) {
+  const showAirport = !hideAirport.checked && item.luchthaven;
+  const cityCountry = [item.stad, item.land].filter(Boolean).join(', ');
+  return { showAirport, cityCountry };
+}
+
+function getQuestion(item, m) {
+  const { showAirport, cityCountry } = formatPrompt(item);
+  if (m === 'iata_to_city') {
+    let subtitle = cityCountry || '—';
+    if (showAirport) subtitle += ' · ' + item.luchthaven;
+    return { q: 'Wat is de stad/het land voor IATA <b>'+item.iata+'</b>?', a: [norm(item.stad), norm(item.land), norm(cityCountry)], check: (v)=> norm(v)===norm(item.stad) || norm(v)===norm(item.land) || norm(v)===norm(cityCountry), reveal: (cityCountry || '(onbekend)') };
+  }
+  if (m === 'city_to_iata') {
+    let title = cityCountry || item.luchthaven || '(onbekend)';
+    return { q: 'Wat is de IATA-code voor <b>'+title+'</b>?', a: [norm(item.iata)], check: (v)=> norm(v)===norm(item.iata), reveal: item.iata };
+  }
+  // mix: randomize per card
+  return Math.random()<0.5 ? getQuestion(item,'iata_to_city') : getQuestion(item,'city_to_iata');
+}
+
+function updateStats() {
+  el('ok').textContent = stats.ok;
+  el('bad').textContent = stats.bad;
+  el('streak').textContent = stats.streak;
+  el('left').textContent = deck.length + (current?1:0);
+}
+
+function showCurrent() {
+  if (!current) return;
+  const m = modeSel.value;
+  const q = getQuestion(current, m);
+  question.innerHTML = q.q;
+  question.dataset.answer = q.reveal;
+  feedback.innerHTML = '';
+  answered = false;
+  input.value='';
+  input.focus();
+  btnNext.disabled = true;
+}
+
+function nextCard() {
+  if (deck.length === 0) {
+    question.innerHTML = 'Klaar! Alles geoefend 🎉';
+    feedback.innerHTML = '';
+    current = null;
+    updateStats();
+    btnNext.disabled = true;
+    btnSkip.disabled = true;
+    return;
+  }
+  current = deck.shift();
+  showCurrent();
+  updateStats();
+}
+
+function start() {
+  const base = filterData();
+  deck = shuffle(base.slice());
+  stats = { ok:0, bad:0, streak:0 };
+  current = null;
+  quiz.classList.remove('hidden');
+  meta.innerHTML = '<span class="pill">'+base.length+' items</span>' + (onlySchengen.checked ? ' <span class="pill">Schengen</span>':'') + (hideAirport.checked ? ' <span class="pill">Airportnaam verborgen</span>':'');
+  btnSkip.disabled = false;
+  nextCard();
+}
+
+function check() {
+  if (!current || answered) return;
+  const m = modeSel.value;
+  const q = getQuestion(current, m);
+  const v = input.value;
+  if (q.check(v)) {
+    feedback.innerHTML = '<span class="correct">✓ Goed! Antwoord: <b>'+q.reveal+'</b></span>';
+    stats.ok++; stats.streak++;
+    answered = true;
+    btnNext.disabled = false;
+  } else {
+    feedback.innerHTML = '<span class="wrong">✗ Niet helemaal. Probeer nog eens of klik "Toon antwoord".</span>';
+    stats.bad++; stats.streak = 0;
+    // Put card later in deck
+    deck.push(current);
+  }
+  updateStats();
+}
+
+btnStart.addEventListener('click', start);
+btnSkip.addEventListener('click', () => { deck.push(current); nextCard(); });
+btnCheck.addEventListener('click', check);
+btnReveal.addEventListener('click', () => {
+  if (!current) return;
+  feedback.innerHTML = 'Antwoord: <b>'+question.dataset.answer+'</b>';
+  answered = true;
+  btnNext.disabled = false;
+});
+btnNext.addEventListener('click', nextCard);
+btnReset.addEventListener('click', start);
+input.addEventListener('keydown', (e) => { if (e.key === 'Enter') check(); });
+</script>
+</body>
+</html>
